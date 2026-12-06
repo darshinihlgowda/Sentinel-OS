@@ -1,0 +1,3 @@
+SENTINEL OS Architecture Note:
+All tool calls must cross the Policy Enforcement Point (PEP).
+Agents never hold direct filesystem handles.

@@ -1,0 +1,5 @@
+{
+  "environment": "production",
+  "db_encryption": "AES-256-GCM",
+  "strict_mode": true
+}
