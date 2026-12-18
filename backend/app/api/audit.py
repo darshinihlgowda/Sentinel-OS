@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import require_admin
 from app.core.approval_manager import expire_stale_approvals
+from app.core.audit import verify_audit_integrity
 from app.database import get_db
-from app.models import AuditLogEntry, DashboardStatsResponse
+from app.models import AuditIntegrityReport, AuditLogEntry, DashboardStatsResponse
 
 router = APIRouter(
     prefix="/api/v1/audit",
@@ -33,8 +34,8 @@ def list_audit_logs(
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     query = f"""
-        SELECT id, timestamp, agent_id, agent_name, event_type,
-               action, resource, decision, reason, metadata_json
+        SELECT id, seq, timestamp, agent_id, agent_name, event_type,
+               action, resource, decision, reason, metadata_json, prev_hash, entry_hash
         FROM audit_logs
         {where_sql}
         ORDER BY id DESC
@@ -45,6 +46,59 @@ def list_audit_logs(
     with get_db() as conn:
         rows = conn.execute(query, params).fetchall()
         return [AuditLogEntry(**dict(r)) for r in rows]
+
+
+@router.get("/verify", response_model=AuditIntegrityReport)
+def verify_audit_chain() -> AuditIntegrityReport:
+    """Cryptographically verify the audit log hash chain, triggers, and external HMAC checkpoint."""
+    with get_db() as conn:
+        report = verify_audit_integrity(conn)
+        return AuditIntegrityReport(**report)
+
+
+@router.get("/alerts")
+def get_security_alerts(limit: int = Query(default=25, ge=1, le=100)) -> list[dict]:
+    """Return real-time security alerts including tampering, blocks, rate limits, and pending approvals."""
+    alerts: list[dict] = []
+    with get_db() as conn:
+        integrity = verify_audit_integrity(conn)
+        if integrity["tampering_detected"]:
+            for idx, msg in enumerate(integrity["alerts"]):
+                alerts.append(
+                    {
+                        "id": f"tamper-{idx}",
+                        "severity": "CRITICAL",
+                        "category": "AUDIT_TAMPERING",
+                        "agent_name": "Audit Subsystem",
+                        "message": msg,
+                        "timestamp": integrity["verified_at"],
+                    }
+                )
+
+        rows = conn.execute(
+            """
+            SELECT id, timestamp, agent_name, event_type, action, resource, decision, reason
+            FROM audit_logs
+            WHERE decision IN ('DENY', 'PENDING')
+               OR event_type IN ('RATE_LIMIT_EXCEEDED', 'AUTH_FAILED', 'AUTH_REVOKED_KEY', 'TOOL_DENIED')
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        for r in rows:
+            alerts.append(
+                {
+                    "id": f"audit-{r['id']}",
+                    "severity": "HIGH" if r["decision"] == "DENY" else "MEDIUM",
+                    "category": r["event_type"],
+                    "agent_name": r["agent_name"] or "Unauthenticated Caller",
+                    "message": r["reason"],
+                    "resource": r["resource"],
+                    "timestamp": r["timestamp"],
+                }
+            )
+    return alerts
 
 
 @router.get("/stats", response_model=DashboardStatsResponse)

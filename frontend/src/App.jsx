@@ -5,6 +5,7 @@ import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import { SentinelProvider, useSentinel } from "./context/SentinelContext";
 import AgentManagement from "./pages/AgentManagement";
+import AiAgentConsole from "./pages/AiAgentConsole";
 import ApprovalCenter from "./pages/ApprovalCenter";
 import AttackSimulationLab from "./pages/AttackSimulationLab";
 import AuditLogs from "./pages/AuditLogs";
@@ -14,13 +15,14 @@ import SecurityMonitoring from "./pages/SecurityMonitoring";
 import Settings from "./pages/Settings";
 
 function AppShell() {
-  const { stats } = useSentinel();
+  const { stats, auditIntegrity } = useSentinel();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen bg-[#080B14] text-slate-100">
       <Sidebar
-        pendingCount={stats.pendingApprovals}
+        pendingCount={stats.pending_approvals}
+        tamperAlert={Boolean(auditIntegrity?.tampering_detected)}
         mobileOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
       />
@@ -32,6 +34,7 @@ function AppShell() {
           <div className="mx-auto max-w-7xl">
             <Routes>
               <Route path="/" element={<OverviewDashboard />} />
+              <Route path="/ai-console" element={<AiAgentConsole />} />
               <Route path="/agents" element={<AgentManagement />} />
               <Route path="/permissions" element={<PermissionManagement />} />
               <Route path="/approvals" element={<ApprovalCenter />} />

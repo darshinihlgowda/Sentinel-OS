@@ -5,7 +5,7 @@ import hmac
 import secrets
 import sqlite3
 
-from app.config import get_settings
+from app.config import get_effective_admin_token, is_forbidden_weak_token
 from app.core.audit import record_audit_event, utc_now_iso
 from app.models import AgentStatus, AgentSummary
 
@@ -43,9 +43,9 @@ def extract_key_prefix(raw_key: str) -> str:
 
 def verify_admin_token(provided_token: str | None) -> bool:
     """Constant-time verification of the administrator control-plane token."""
-    if not provided_token:
+    if not provided_token or is_forbidden_weak_token(provided_token):
         return False
-    expected = get_settings().sentinel_admin_token
+    expected = get_effective_admin_token()
     return hmac.compare_digest(provided_token.encode("utf-8"), expected.encode("utf-8"))
 
 

@@ -1,7 +1,7 @@
 const TOKEN_KEY = "sentinel_admin_token";
 
 export function getAdminToken() {
-  return sessionStorage.getItem(TOKEN_KEY) || import.meta.env.VITE_ADMIN_TOKEN || "";
+  return sessionStorage.getItem(TOKEN_KEY) || "";
 }
 
 export function setAdminToken(token) {
@@ -68,6 +68,14 @@ export const sentinelApi = {
   activateAgent: (agentId) => request(`/api/v1/agents/${agentId}/activate`, { method: "POST" }),
   rotateAgentKey: (agentId) => request(`/api/v1/agents/${agentId}/rotate-key`, { method: "POST" }),
 
+  // Autonomous AI Agent (Gemini LLM + PEP)
+  getAiStatus: () => request("/api/v1/ai/status"),
+  bootstrapDemoAgents: () => request("/api/v1/ai/bootstrap-demo", { method: "POST" }),
+  runAiTask: (agentId, task) =>
+    request("/api/v1/ai/run", { method: "POST", body: { agent_id: agentId, task } }),
+  resumeAiRun: (runId) => request(`/api/v1/ai/runs/${runId}/resume`, { method: "POST" }),
+  listAiRuns: (limit = 25) => request(`/api/v1/ai/runs?limit=${limit}`),
+
   // Permissions
   listRoleTemplates: () => request("/api/v1/permissions/roles"),
   getAgentPermissions: (agentId) => request(`/api/v1/permissions/agents/${agentId}`),
@@ -81,7 +89,7 @@ export const sentinelApi = {
       body: { action, resource },
     }),
 
-  // Agent Gateway (authenticated via X-Agent-Key, not admin token)
+  // Agent Gateway (authenticated via X-Agent-Key)
   executeGatewayTool: async (agentKey, payload) => {
     const res = await fetch("/api/v1/gateway/execute", {
       method: "POST",
@@ -105,10 +113,12 @@ export const sentinelApi = {
   rejectRequest: (approvalId, note = "") =>
     request(`/api/v1/approvals/${approvalId}/reject`, { method: "POST", body: { note } }),
 
-  // Audit & Telemetry
+  // Audit, Integrity Verification, Alerts & Monitoring
   getStats: () => request("/api/v1/audit/stats"),
   getMonitoring: () => request("/api/v1/audit/monitoring"),
   listToolRequests: (limit = 50) => request(`/api/v1/audit/requests?limit=${limit}`),
+  verifyAuditChain: () => request("/api/v1/audit/verify"),
+  getSecurityAlerts: (limit = 25) => request(`/api/v1/audit/alerts?limit=${limit}`),
   listAuditLogs: ({ agentId, decision, limit = 150 } = {}) => {
     const params = new URLSearchParams();
     if (agentId) params.set("agent_id", agentId);

@@ -109,7 +109,19 @@ def evaluate_policy(
             validated_args,
         )
 
-    if risk_result.requires_approval:
+    requires_approval = risk_result.requires_approval
+    # Policy rule may explicitly mark safe sandbox/*.md or sandbox/summaries/* writes as pre-authorized
+    if (
+        spec.required_action.value == "write"
+        and rbac_decision.matched_require_approval is False
+        and resource.startswith("sandbox/")
+        and "PROMPT_INJECTION_PATTERN_DETECTED" not in risk_result.factors
+    ):
+        requires_approval = False
+    elif rbac_decision.matched_require_approval is True and spec.required_action.value in ("write", "delete"):
+        requires_approval = True
+
+    if requires_approval:
         if approval_id:
             outcome, approval_reason = verify_and_consume_approval(
                 conn,

@@ -8,17 +8,29 @@ Usage:
 """
 
 import os
+from pathlib import Path
 import sys
 import time
 import httpx
 
 
 BASE_URL = os.getenv("SENTINEL_BASE_URL", "http://127.0.0.1:8000")
-ADMIN_TOKEN = os.getenv("SENTINEL_ADMIN_TOKEN", "sentinel-admin-dev-token-change-me")
+
+
+def _resolve_admin_token() -> str:
+    env_tok = os.getenv("SENTINEL_ADMIN_TOKEN", "").strip()
+    if env_tok:
+        return env_tok
+    dev_file = Path(__file__).resolve().parent.parent / ".sentinel_dev_token"
+    if dev_file.exists():
+        return dev_file.read_text(encoding="utf-8").strip()
+    raise RuntimeError(
+        "Set SENTINEL_ADMIN_TOKEN or start the backend in development mode to generate .sentinel_dev_token"
+    )
 
 
 def main() -> int:
-    admin_headers = {"X-Admin-Token": ADMIN_TOKEN}
+    admin_headers = {"X-Admin-Token": _resolve_admin_token()}
     suffix = int(time.time())
 
     with httpx.Client(base_url=BASE_URL, timeout=10.0) as client:

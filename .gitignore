@@ -8,9 +8,14 @@ venv/
 
 # Database & Secrets
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
+*.checkpoint.jsonl
 .env
+.sentinel_dev_token
+.sentinel_dev_hmac_key
 
 # Node / Frontend
 node_modules/

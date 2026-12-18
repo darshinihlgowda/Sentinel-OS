@@ -1,6 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Lock, Menu, Search, Shield, ShieldCheck, User, X } from "lucide-react";
+import {
+  Bell,
+  Lock,
+  Menu,
+  RefreshCw,
+  Search,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  User,
+  X,
+} from "lucide-react";
 import { useSentinel } from "../context/SentinelContext";
 
 export default function TopBar({ onOpenMenu }) {
@@ -8,15 +19,19 @@ export default function TopBar({ onOpenMenu }) {
     globalSearch,
     setGlobalSearch,
     approvals,
-    auditLogs,
-    liveAuthActive,
+    securityAlerts,
+    auditIntegrity,
+    backendReachable,
+    authenticated,
+    loading,
+    refreshAll,
     setAuthModalOpen,
   } = useSentinel();
   const [notifOpen, setNotifOpen] = useState(false);
 
   const pendingApprovals = approvals.filter((a) => a.status === "PENDING");
-  const recentAlerts = auditLogs.filter((l) => l.decision === "DENIED").slice(0, 3);
-  const badgeCount = pendingApprovals.length + recentAlerts.length;
+  const badgeCount = pendingApprovals.length + Math.min(securityAlerts.length, 5);
+  const tampered = Boolean(auditIntegrity?.tampering_detected);
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-800/80 bg-[#080B14]/85 px-4 py-3 backdrop-blur-xl sm:px-6">
@@ -35,14 +50,13 @@ export default function TopBar({ onOpenMenu }) {
           <span className="text-sm font-bold tracking-wider text-white">SENTINEL OS</span>
         </Link>
 
-        {/* Global Search */}
         <div className="relative hidden w-64 md:block lg:w-80">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
           <input
             type="text"
             value={globalSearch}
             onChange={(e) => setGlobalSearch(e.target.value)}
-            placeholder="Search agents, logs, policies..."
+            placeholder="Search agents, audit logs, resources..."
             className="w-full rounded-xl border border-slate-800 bg-[#0D1323] py-2 pl-9 pr-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-500/60 focus:outline-none"
           />
           {globalSearch && (
@@ -57,26 +71,52 @@ export default function TopBar({ onOpenMenu }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5 sm:gap-3">
-        {/* PROTECTED Status Indicator */}
-        <div className="flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold tracking-wider text-emerald-300 shadow-glow-emerald">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-          <span>PROTECTED</span>
-        </div>
+      <div className="flex items-center gap-2 sm:gap-2.5">
+        {/* System Security Status Pill */}
+        {tampered ? (
+          <Link
+            to="/audit"
+            className="flex items-center gap-1.5 rounded-full border border-rose-500/45 bg-rose-500/15 px-3 py-1.5 text-[11px] font-semibold tracking-wider text-rose-200"
+          >
+            <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />
+            <span>TAMPER ALERT</span>
+          </Link>
+        ) : (
+          <div
+            className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold tracking-wider ${
+              backendReachable
+                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300 shadow-glow-emerald"
+                : "border-rose-500/35 bg-rose-500/10 text-rose-300"
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>{backendReachable ? "PROTECTED" : "OFFLINE"}</span>
+          </div>
+        )}
 
-        {/* Optional Live Kernel Auth button (never blocks UI) */}
+        <button
+          type="button"
+          onClick={refreshAll}
+          disabled={loading}
+          title="Refresh live backend telemetry"
+          className="hidden items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0D1323] px-2.5 py-1.5 text-xs text-slate-300 transition hover:border-slate-700 hover:text-white sm:inline-flex"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+        </button>
+
         <button
           type="button"
           onClick={() => setAuthModalOpen(true)}
-          title="Connect to live FastAPI backend with Admin Token"
-          className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition sm:inline-flex ${
-            liveAuthActive
+          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+            authenticated
               ? "border-blue-500/35 bg-blue-500/10 text-blue-200 hover:bg-blue-500/20"
-              : "border-slate-800 bg-[#0D1323] text-slate-300 hover:border-violet-500/40 hover:text-white"
+              : "border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
           }`}
         >
           <Lock className="h-3.5 w-3.5" />
-          <span>{liveAuthActive ? "Live Kernel" : "Connect API"}</span>
+          <span className="hidden sm:inline">
+            {authenticated ? "Admin Connected" : "Authenticate"}
+          </span>
         </button>
 
         {/* Notifications Popover */}
@@ -98,7 +138,7 @@ export default function TopBar({ onOpenMenu }) {
           {notifOpen && (
             <div className="glass-card absolute right-0 mt-2 w-80 border-slate-700/80 p-3 shadow-2xl">
               <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <span className="text-xs font-semibold text-white">Security Notifications</span>
+                <span className="text-xs font-semibold text-white">Live Security Alerts</span>
                 <button
                   type="button"
                   onClick={() => setNotifOpen(false)}
@@ -108,6 +148,11 @@ export default function TopBar({ onOpenMenu }) {
                 </button>
               </div>
               <div className="mt-2 max-h-64 space-y-2 overflow-y-auto text-xs">
+                {pendingApprovals.length === 0 && securityAlerts.length === 0 && (
+                  <p className="py-4 text-center text-slate-500">
+                    {authenticated ? "No active security alerts." : "Authenticate to load live alerts."}
+                  </p>
+                )}
                 {pendingApprovals.map((ap) => (
                   <Link
                     key={ap.id}
@@ -116,22 +161,24 @@ export default function TopBar({ onOpenMenu }) {
                     className="block rounded-lg border border-amber-500/25 bg-amber-500/10 p-2.5 hover:bg-amber-500/15"
                   >
                     <p className="font-medium text-amber-200">
-                      Approval needed: {ap.agentName}
+                      Approval needed: {ap.agent_name}
                     </p>
                     <p className="mt-0.5 truncate font-mono text-[11px] text-slate-300">
-                      {ap.action} → {ap.resource}
+                      {ap.tool_name} → {ap.resource}
                     </p>
                   </Link>
                 ))}
-                {recentAlerts.map((ev) => (
+                {securityAlerts.slice(0, 5).map((al) => (
                   <Link
-                    key={ev.id}
+                    key={al.id}
                     to="/audit"
                     onClick={() => setNotifOpen(false)}
                     className="block rounded-lg border border-rose-500/25 bg-rose-500/10 p-2.5 hover:bg-rose-500/15"
                   >
-                    <p className="font-medium text-rose-200">Blocked: {ev.agent}</p>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-300">{ev.reason}</p>
+                    <p className="font-medium text-rose-200">
+                      [{al.category}] {al.agent_name}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-300">{al.message}</p>
                   </Link>
                 ))}
               </div>
@@ -139,14 +186,13 @@ export default function TopBar({ onOpenMenu }) {
           )}
         </div>
 
-        {/* User Profile */}
-        <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0D1323] px-2.5 py-1.5">
+        <div className="hidden items-center gap-2 rounded-xl border border-slate-800 bg-[#0D1323] px-2.5 py-1.5 sm:flex">
           <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-violet-600 text-white">
             <User className="h-3.5 w-3.5" />
           </div>
-          <div className="hidden text-left sm:block">
+          <div className="text-left">
             <p className="text-xs font-medium leading-none text-white">SecOps Admin</p>
-            <p className="mt-0.5 text-[10px] leading-none text-slate-400">Workspace Owner</p>
+            <p className="mt-0.5 text-[10px] leading-none text-slate-400">Control Plane</p>
           </div>
         </div>
       </div>

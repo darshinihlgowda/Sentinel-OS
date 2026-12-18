@@ -66,6 +66,10 @@ class PermissionRuleInput(BaseModel):
     can_read: bool = False
     can_write: bool = False
     can_delete: bool = False
+    require_approval: bool | None = Field(
+        default=None,
+        description="Optional override: True forces HITL approval, False skips HITL for safe sandbox writes, None uses Risk Engine default.",
+    )
 
     @field_validator("resource_pattern")
     @classmethod
@@ -85,6 +89,7 @@ class PermissionRuleResponse(BaseModel):
     can_read: bool
     can_write: bool
     can_delete: bool
+    require_approval: bool | None = None
     created_at: str
     updated_at: str
 
@@ -134,11 +139,13 @@ class AuthorizationDecision(BaseModel):
     action: PermissionAction
     resource: str
     matched_rule: str | None = None
+    matched_require_approval: bool | None = None
     reason: str
 
 
 class AuditLogEntry(BaseModel):
     id: int
+    seq: int
     timestamp: str
     agent_id: str | None
     agent_name: str | None
@@ -148,6 +155,22 @@ class AuditLogEntry(BaseModel):
     decision: str
     reason: str
     metadata_json: str
+    prev_hash: str
+    entry_hash: str
+
+
+class AuditIntegrityReport(BaseModel):
+    intact: bool
+    tampering_detected: bool
+    total_records: int
+    verified_records: int
+    latest_seq: int
+    latest_hash: str | None = None
+    checkpoint_verified: bool
+    triggers_present: bool
+    alerts: list[str]
+    verified_at: str
+    broken_at_id: int | None = None
 
 
 class RiskLevel(str, Enum):
@@ -249,4 +272,40 @@ class DashboardStatsResponse(BaseModel):
     allowed_requests: int
     blocked_requests: int
     pending_approvals: int
+
+
+class AgentRunStep(BaseModel):
+    step: int
+    tool_name: str
+    arguments: dict
+    resource: str | None = None
+    risk_level: RiskLevel
+    decision: PolicyOutcome
+    execution_status: str
+    reason: str
+    approval_id: str | None = None
+    result: dict | str | None = None
+
+
+class AgentTaskRequest(BaseModel):
+    agent_id: str = Field(..., min_length=3, max_length=64)
+    task: str = Field(..., min_length=2, max_length=2000)
+
+
+class AgentRunResponse(BaseModel):
+    id: str
+    agent_id: str
+    agent_name: str
+    task: str
+    provider: str
+    model: str
+    status: str
+    final_response: str
+    reasoning_summary: str
+    steps: list[AgentRunStep]
+    pending_approval_id: str | None = None
+    created_at: str
+    updated_at: str
+    error_code: str | None = None
+
 

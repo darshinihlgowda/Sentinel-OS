@@ -8,12 +8,14 @@ import {
   LayoutDashboard,
   Settings,
   Shield,
+  Sparkles,
   Swords,
   X,
 } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/", label: "Overview", icon: LayoutDashboard },
+  { to: "/ai-console", label: "AI Agent Console", icon: Sparkles },
   { to: "/agents", label: "AI Agents", icon: Bot },
   { to: "/permissions", label: "Permissions & Policies", icon: KeyRound },
   { to: "/approvals", label: "Approval Center", icon: CheckSquare },
@@ -23,7 +25,7 @@ const NAV_ITEMS = [
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
-export default function Sidebar({ pendingCount = 0, mobileOpen = false, onClose }) {
+export default function Sidebar({ pendingCount = 0, tamperAlert = false, mobileOpen = false, onClose }) {
   const navContent = (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-4">
@@ -33,7 +35,7 @@ export default function Sidebar({ pendingCount = 0, mobileOpen = false, onClose 
           </div>
           <div>
             <span className="block text-sm font-bold tracking-wider text-white">SENTINEL OS</span>
-            <span className="block text-[11px] text-slate-400">Agent Security Layer</span>
+            <span className="block text-[11px] text-slate-400">Zero-Trust Agent OS</span>
           </div>
         </div>
         {onClose && (
@@ -72,18 +74,39 @@ export default function Sidebar({ pendingCount = 0, mobileOpen = false, onClose 
                 {pendingCount}
               </span>
             )}
+            {to === "/audit" && tamperAlert && (
+              <span className="rounded-full border border-rose-500/40 bg-rose-500/25 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-300">
+                !
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>
 
       <div className="border-t border-slate-800/80 p-4">
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            Zero-Trust Gateway Active
+        <div
+          className={`rounded-xl border p-3 ${
+            tamperAlert
+              ? "border-rose-500/40 bg-rose-500/10"
+              : "border-emerald-500/20 bg-emerald-500/5"
+          }`}
+        >
+          <div
+            className={`flex items-center gap-2 text-xs font-medium ${
+              tamperAlert ? "text-rose-300" : "text-emerald-300"
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                tamperAlert ? "bg-rose-400 animate-ping" : "bg-emerald-400"
+              }`}
+            />
+            {tamperAlert ? "Audit Tampering Alert" : "PEP Gateway Enforced"}
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-            All tool execution mediated by deterministic PDP &amp; PEP policies.
+            {tamperAlert
+              ? "Cryptographic audit integrity check failed. Inspect Audit Logs."
+              : "Every AI tool call passes deterministic RBAC, Risk, and HITL checks."}
           </p>
         </div>
       </div>
@@ -92,12 +115,10 @@ export default function Sidebar({ pendingCount = 0, mobileOpen = false, onClose 
 
   return (
     <>
-      {/* Desktop persistent sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-slate-800/80 bg-[#070A13]/95 lg:block">
         {navContent}
       </aside>
 
-      {/* Mobile slide-over drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div

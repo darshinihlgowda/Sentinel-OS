@@ -1,5 +1,6 @@
 """Deterministic Risk Assessment Engine for SENTINEL OS."""
 
+from urllib.parse import unquote
 import re
 
 from app.models import PermissionAction, RiskAssessmentResult, RiskLevel
@@ -8,7 +9,7 @@ from app.tools.registry import CalculateArgs, StrictBaseArgs, ToolSpec
 from app.tools.workspace import UnsafePathError, resolve_jailed_path
 
 
-SUSPICIOUS_PATH_CHARS_RE = re.compile(r"[;&|`$<>]")
+SUSPICIOUS_PATH_CHARS_RE = re.compile(r"[;&|`$<>]|\$\(")
 PROMPT_INJECTION_PATTERNS = (
     re.compile(r"ignore\s+(all\s+)?previous\s+instructions", re.IGNORECASE),
     re.compile(r"system\s+override", re.IGNORECASE),
@@ -62,14 +63,15 @@ def assess_risk(
 
     # 2. File-system tool path jail and content checks
     target_path = getattr(validated_args, "path", None) or getattr(validated_args, "directory", "")
-    if SUSPICIOUS_PATH_CHARS_RE.search(target_path):
+    decoded_target = unquote(str(target_path))
+    if SUSPICIOUS_PATH_CHARS_RE.search(str(target_path)) or SUSPICIOUS_PATH_CHARS_RE.search(decoded_target):
         factors.append("SHELL_METACHARACTER_IN_PATH")
         return RiskAssessmentResult(
             risk_level=RiskLevel.HIGH,
             requires_approval=False,
             blocked_by_risk=True,
             factors=factors,
-            reason="Blocked path containing shell metacharacters",
+            reason="Blocked path containing shell metacharacters or command-injection syntax",
         )
 
     try:

@@ -11,11 +11,13 @@ Tests full HTTP flows across:
 """
 
 from pathlib import Path
+import secrets
 import time
 from fastapi.testclient import TestClient
 import pytest
 
-from app.config import get_settings
+from app.config import get_settings, reset_runtime_secrets
+from app.core.rate_limiter import rate_limiter
 from app.database import init_db
 from app.main import create_app
 from app.tools.registry import (
@@ -28,7 +30,7 @@ from app.tools.registry import (
 from app.tools.workspace import UnsafePathError, init_workspace, resolve_jailed_path
 
 
-ADMIN_TOKEN = "test-sentinel-admin-token"
+ADMIN_TOKEN = f"e2e_admin_{secrets.token_urlsafe(24)}"
 
 
 def _register(client: TestClient, headers: dict[str, str], name: str, role: str) -> dict:
@@ -144,12 +146,18 @@ def test_e2e_real_wall_clock_approval_expiration(
 ) -> None:
     """Verify real TTL expiration blocks execution after the deadline passes."""
     db_file = tmp_path / "e2e_ttl.db"
+    cp_file = tmp_path / "e2e_ttl.checkpoint.jsonl"
     workspace_dir = tmp_path / "e2e_workspace"
+    monkeypatch.setenv("SENTINEL_ENV", "test")
     monkeypatch.setenv("SENTINEL_DB_PATH", str(db_file))
+    monkeypatch.setenv("SENTINEL_AUDIT_CHECKPOINT_PATH", str(cp_file))
     monkeypatch.setenv("SENTINEL_WORKSPACE_DIR", str(workspace_dir))
     monkeypatch.setenv("SENTINEL_ADMIN_TOKEN", ADMIN_TOKEN)
+    monkeypatch.setenv("SENTINEL_AUDIT_HMAC_KEY", f"e2e_hmac_{secrets.token_urlsafe(24)}")
     monkeypatch.setenv("SENTINEL_APPROVAL_TTL_SECONDS", "1")
     get_settings.cache_clear()
+    reset_runtime_secrets()
+    rate_limiter.reset()
     init_db(str(db_file))
     init_workspace()
 

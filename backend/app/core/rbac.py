@@ -69,6 +69,7 @@ def list_role_templates() -> list[RoleTemplateResponse]:
 
 def row_to_permission_response(row: sqlite3.Row) -> PermissionRuleResponse:
     """Convert SQLite permission row to API schema."""
+    raw_req_apr = row["require_approval"] if "require_approval" in row.keys() else None
     return PermissionRuleResponse(
         id=row["id"],
         agent_id=row["agent_id"],
@@ -76,6 +77,7 @@ def row_to_permission_response(row: sqlite3.Row) -> PermissionRuleResponse:
         can_read=bool(row["can_read"]),
         can_write=bool(row["can_write"]),
         can_delete=bool(row["can_delete"]),
+        require_approval=None if raw_req_apr is None else bool(raw_req_apr),
         created_at=row["created_at"],
         updated_at=row["updated_at"],
     )
@@ -101,12 +103,14 @@ def replace_agent_permissions(
     now = utc_now_iso()
     conn.execute("DELETE FROM agent_permissions WHERE agent_id = ?", (agent_id,))
     for rule in rules:
+        req_apr = None if rule.require_approval is None else int(rule.require_approval)
         conn.execute(
             """
             INSERT INTO agent_permissions (
-                agent_id, resource_pattern, can_read, can_write, can_delete, created_at, updated_at
+                agent_id, resource_pattern, can_read, can_write, can_delete,
+                require_approval, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 agent_id,
@@ -114,6 +118,7 @@ def replace_agent_permissions(
                 int(rule.can_read),
                 int(rule.can_write),
                 int(rule.can_delete),
+                req_apr,
                 now,
                 now,
             ),
@@ -270,5 +275,6 @@ def evaluate_permission(
         action=action,
         resource=normalized_resource,
         matched_rule=selected_rule.resource_pattern,
+        matched_require_approval=selected_rule.require_approval,
         reason=reason,
     )
