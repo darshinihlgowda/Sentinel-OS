@@ -90,3 +90,8 @@ cd backend
 # Run Official MCP Python SDK stdio server
 .\.venv\Scripts\python.exe -m app.mcp_server
 ```
+---
+
+## Demo Video
+
+[▶ Watch SENTINEL-OS Demo](https://drive.google.com/file/d/1DB9OlqAsezp0Wom1qLUyuRYLCCz8MUNq/view?usp=sharing)
