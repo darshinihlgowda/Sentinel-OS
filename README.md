@@ -1,3 +1,6 @@
+## Demo Video
+
+[▶ Watch SENTINEL-OS Demo](https://drive.google.com/file/d/1DB9OlqAsezp0Wom1qLUyuRYLCCz8MUNq/view?usp=sharing)
 # SENTINEL OS
 
 **Let Agents Act. Make Every Action Accountable.**
@@ -92,6 +95,3 @@ cd backend
 ```
 ---
 
-## Demo Video
-
-[▶ Watch SENTINEL-OS Demo](https://drive.google.com/file/d/1DB9OlqAsezp0Wom1qLUyuRYLCCz8MUNq/view?usp=sharing)
